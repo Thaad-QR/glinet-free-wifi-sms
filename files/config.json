@@ -1,0 +1,13 @@
+{
+  "ssid": "Free WiFi",
+  "session_minutes": 30,
+  "sessions_per_day": 1,
+  "session_mb": 5120,
+  "sms_per_person_per_day": 1,
+  "sms_total_per_day": 15,
+  "code_minutes": 5,
+  "code_tries": 5,
+  "sim_slot": 1,
+  "port": 8088,
+  "keep_sms": true
+}

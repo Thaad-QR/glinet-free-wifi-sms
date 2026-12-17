@@ -1,0 +1,3 @@
+<script id="freewifi-order">(function(){function free(){var a=document.querySelectorAll("li.el-menu-item");for(var i=0;i<a.length;i++)if(/^\s*free wifi\s*$/i.test(a[i].textContent))return a[i];}
+function fix(){var f=free();if(!f||!f.parentNode)return;var ref=f;["nas-side","pve-side","zima-side"].forEach(function(id){var n=document.getElementById(id);if(!n)return;if(ref.nextSibling!==n)ref.parentNode.insertBefore(n,ref.nextSibling);ref=n;});}
+new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",fix);})();</script>

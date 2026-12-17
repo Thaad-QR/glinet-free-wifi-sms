@@ -1,0 +1,42 @@
+# Community Wi-Fi guard. Own table: the router's firewall is not touched and still applies.
+# Everything from guests is blocked unless it is allowed here.
+table inet freewifi {
+	set open {
+		type ether_addr . ipv4_addr
+		flags timeout
+	}
+	map quota_of {
+		type ipv4_addr : quota
+	}
+	chain portal {
+		type nat hook prerouting priority -110; policy accept;
+		iifname "@DEV@" meta nfproto ipv4 udp dport 53 redirect to :53
+		iifname "@DEV@" meta nfproto ipv4 tcp dport 53 redirect to :53
+		iifname "@DEV@" ether saddr . ip saddr @open accept
+		iifname "@DEV@" meta nfproto ipv4 tcp dport 80 redirect to :@PORT@
+	}
+	chain input {
+		type filter hook input priority -10; policy accept;
+		iifname != "@DEV@" accept
+		meta nfproto ipv6 drop
+		udp dport { 53, 67 } accept
+		tcp dport 53 accept
+		ip daddr @IP@ tcp dport @PORT@ accept
+		drop
+	}
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		iifname "@DEV@" jump from_guest
+		oifname "@DEV@" jump to_guest
+	}
+	chain from_guest {
+		meta nfproto ipv6 drop
+		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } drop
+		ether saddr . ip saddr != @open drop
+		quota name ip saddr map @quota_of drop
+	}
+	chain to_guest {
+		meta nfproto ipv6 drop
+		quota name ip daddr map @quota_of drop
+	}
+}

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ssid}}</title>
+<style>
+:root{--ink:#14313a;--soft:#587078;--line:#cbd9dc;--go:#0b7a75;--bad:#a8321f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#eef4f4;color:var(--ink);font:17px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;display:flex;justify-content:center;padding:16px}
+main{width:100%;max-width:420px}
+header{display:flex;justify-content:space-between;align-items:center;margin:4px 0 20px}
+header b{font-size:19px}
+#lang{background:none;border:0;color:var(--go);font:inherit;padding:8px;cursor:pointer}
+section,footer{background:#fff;border-radius:14px;padding:22px}
+h1{font-size:25px;line-height:1.35;margin:0 0 6px}p{margin:0 0 16px;color:var(--soft)}
+label{display:block;font-weight:600;margin-bottom:6px}
+.phone{display:flex;direction:ltr;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.phone:focus-within,#code:focus{border-color:var(--go)}
+.phone span{padding:12px;background:#f3f7f7;color:var(--soft)}
+input{font:inherit;font-size:21px;letter-spacing:1px;width:100%;min-width:0;border:0;outline:0;padding:12px;color:var(--ink);direction:ltr;background:#fff}
+#code{border:2px solid var(--line);border-radius:10px;text-align:center;font-size:28px;letter-spacing:8px}
+.main{width:100%;margin-top:16px;padding:14px;border:0;border-radius:10px;background:var(--go);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.main:disabled{opacity:.55}.main:focus-visible,#lang:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+#err{color:var(--bad);font-weight:600;margin:14px 0 0}
+#left{font-size:46px;font-weight:700;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+footer{margin-top:12px;font-size:15px;color:var(--soft)}footer ul{margin:0;padding-inline-start:20px}
+</style></head><body><main>
+<header><b dir="ltr">{{ssid}}</b><button id="lang" type="button"></button></header>
+<section>
+<form id="phone" hidden><h1 data-t="title"></h1><p data-t="intro"></p><label for="num" data-t="num"></label>
+<div class="phone"><span>+974</span><input id="num" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16"></div>
+<button class="main" data-t="send"></button></form>
+<form id="codef" hidden><h1 data-t="codeT"></h1><p><span data-t="codeP"></span> <bdi dir="ltr" id="masked"></bdi></p><label for="code" data-t="codeL"></label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+<button class="main" data-t="verify"></button></form>
+<div id="online" hidden><h1 data-t="onT"></h1><p data-t="onP"></p><div id="left"></div></div>
+<div id="done" hidden><h1 data-t="doneT"></h1><p data-t="doneP"></p></div>
+<div id="unknown" hidden><h1 data-t="unkT"></h1><p data-t="unkP"></p></div>
+<p id="err" role="alert" hidden></p>
+</section>
+<footer><ul><li data-t="r1"></li><li data-t="r2"></li><li data-t="r3"></li></ul></footer>
+</main><script>
+var T={ar:{lang:"English",title:"إنترنت مجاني لك",intro:"اكتب رقم جوالك، ويصلك رمز الدخول برسالة.",num:"رقم الجوال",send:"أرسل الرمز",
+codeT:"اكتب الرمز",codeP:"أرسلنا رسالة إلى الرقم",codeL:"الرمز من ٦ أرقام",verify:"ابدأ الإنترنت",
+onT:"أنت متصل الآن",onP:"يمكنك إغلاق هذه الصفحة. الوقت المتبقي:",doneT:"انتهت جلستك اليوم",doneP:"يمكنك الاتصال مرة أخرى غداً.",
+unkT:"لم نتعرف على جهازك",unkP:"افصل الواي فاي ثم اتصل بالشبكة مرة أخرى.",
+r1:"مدة الإنترنت {{session_minutes}} دقيقة أو {{data_ar}}، مرة واحدة في اليوم.",r2:"نستخدم رقمك لإرسال الرمز وحساب الحد اليومي فقط.",r3:"الشبكة مفتوحة للجميع، فتجنب إدخال بياناتك البنكية.",
+bad_phone:"اكتب رقم جوال قطري من ٨ أرقام.",used_today:"استُخدم هذا الرقم أو الجهاز اليوم. جرّب غداً.",sms_limit:"أرسلنا رمزاً لهذا الرقم أو الجهاز اليوم. جرّب غداً.",full_today:"انتهت رموز اليوم. جرّب غداً.",sms_failed:"لم تُرسل الرسالة. حاول مرة أخرى.",expired:"انتهت صلاحية الرمز.",too_many:"محاولات خاطئة كثيرة. جرّب غداً.",wrong_code:"الرمز غير صحيح. تأكد منه وحاول مرة أخرى.",try_later:"الخدمة غير جاهزة. حاول بعد دقيقة."},
+en:{lang:"العربية",title:"Free internet for you",intro:"Enter your mobile number and we'll text you a login code.",num:"Mobile number",send:"Send code",
+codeT:"Enter the code",codeP:"We sent a text to",codeL:"6-digit code",verify:"Start internet",
+onT:"You're online",onP:"You can close this page. Time left:",doneT:"Your session for today is over",doneP:"You can connect again tomorrow.",
+unkT:"We couldn't recognise your device",unkP:"Turn Wi-Fi off, then join the network again.",
+r1:"{{session_minutes}} minutes or {{data_en}} of internet, once a day.",r2:"We use your number only to send the code and count the daily limit.",r3:"This network is open to everyone, so avoid entering bank details.",
+bad_phone:"Enter an 8-digit Qatari mobile number.",used_today:"This number or device was already used today. Try again tomorrow.",sms_limit:"We already sent a code to this number or device today. Try again tomorrow.",full_today:"Today's codes have run out. Try again tomorrow.",sms_failed:"The text wasn't sent. Try again.",expired:"The code has expired.",too_many:"Too many wrong tries. Try again tomorrow.",wrong_code:"That code isn't right. Check it and try again.",try_later:"The service isn't ready. Try again in a minute."}};
+var $=function(i){return document.getElementById(i)},L=/^ar/i.test(navigator.language||"")?"ar":"en",step="",err="",end=0;
+if(/[?&]lang=(ar|en)/.test(location.search))L=RegExp.$1;
+function paint(){var t=T[L];document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("lang").textContent=t.lang;
+document.querySelectorAll("[data-t]").forEach(function(e){e.textContent=t[e.dataset.t]});$("err").hidden=!err;$("err").textContent=err?t[err]||t.try_later:""}
+function show(s){if(s.step!=step){step=s.step;["phone","codef","online","done","unknown"].forEach(function(i){$(i).hidden=i!=(step=="code"?"codef":step)})}
+if(s.phone)$("masked").textContent=s.phone;end=Date.now()+(s.seconds||0)*1000;clock();paint()}
+function clock(){var s=Math.max(0,Math.round((end-Date.now())/1000));$("left").textContent=Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+function load(){return fetch("/api/status").then(function(r){return r.json()}).then(show).catch(function(){err="try_later";paint()})}
+function post(path,body,form){var b=form.querySelector(".main");b.disabled=true;err="";paint();
+fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json()})
+.then(function(r){if(r.error){err=r.error;paint();if(err=="expired")load()}else{show(r);if(path=="/api/verify"&&r.step=="online")setTimeout(leave,1500)}}).catch(function(){err="try_later";paint()}).then(function(){b.disabled=false})}
+function leave(){location.href=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)?"http://captive.apple.com/hotspot-detect.html":"http://www.google.com/"}
+$("phone").onsubmit=function(e){e.preventDefault();post("/api/send",{phone:$("num").value},this)};
+$("codef").onsubmit=function(e){e.preventDefault();post("/api/verify",{code:$("code").value},this)};
+$("lang").onclick=function(){L=L=="ar"?"en":"ar";paint()};
+setInterval(clock,1000);setInterval(load,15000);paint();load();
+</script></body></html>

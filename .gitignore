@@ -1,0 +1,7 @@
+package/
+panel/package/
+panel/ref/
+panel/dashboard.py
+panel/versions.txt
+__pycache__/
+*.pyc

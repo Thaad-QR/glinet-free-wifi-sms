@@ -1,0 +1,114 @@
+#!/bin/sh
+# freewifi on | test 5xxxxxxx | off | status
+R="${FREEWIFI_ROOT:-}"
+C="$R/etc/freewifi"
+BEFORE="$C/wifi.before"
+WIFI="guest2g guest5g"
+# The router's own "wifi reload" prints errors and returns failure even when it works,
+# so judge by the result: are the guest radios really broadcasting (or really gone)?
+wifi_apply() {
+	wifi reload >$R/tmp/freewifi-wifi.log 2>&1 || echo "note: wifi reload returned $? (normal on this router)"
+	i=0
+	while [ $i -lt 40 ]; do
+		n=0
+		for w in $WIFI; do
+			dev="$(uci -q get wireless.$w.ifname)"
+			iwinfo "$dev" info 2>/dev/null | grep -q "ESSID: \"$(uci -q get wireless.$w.ssid)\"" && n=$((n + 1))
+		done
+		[ "$1" = up ] && [ $n -gt 0 ] && return 0
+		[ "$1" = down ] && [ $n = 0 ] && return 0
+		i=$((i + 1)); sleep 1
+	done
+	echo "the guest Wi-Fi did not go $1; router messages:"; tail -20 $R/tmp/freewifi-wifi.log
+	return 1
+}
+allow_only() {
+	python3 - "$C/config.json" "$1" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); c["allow_only"] = [sys.argv[2]] if sys.argv[2] else []
+json.dump(c, open(sys.argv[1], "w"), indent=2)
+PY
+}
+turn_on() {
+	done=0
+	trap '[ $done = 1 ] || { set +e; echo "FAILED, switching off again"; turn_off; exit 1; }' EXIT
+	set -e
+	allow_only "$1"
+	if [ ! -e "$BEFORE" ]; then
+		for w in $WIFI; do for o in ssid encryption key sae disabled isolate; do
+			if v="$(uci -q get wireless.$w.$o)"; then printf "set wireless.%s.%s='%s'\n" $w $o "$(printf %s "$v" | sed "s/'/'\\\\''/g")"
+			else echo "delete wireless.$w.$o"; fi
+		done; done > "$BEFORE.tmp"
+		# the guest network itself is off too, not only its Wi-Fi
+		if v="$(uci -q get network.guest.disabled)"; then echo "set network.guest.disabled='$v'"
+		else echo "delete network.guest.disabled"; fi >> "$BEFORE.tmp"
+		chmod 600 "$BEFORE.tmp"; mv "$BEFORE.tmp" "$BEFORE"
+	fi
+	uci set network.guest.disabled='0'
+	uci commit network
+	ubus call network reload
+	ip="$(uci get network.guest.ipaddr)"; i=0
+	until ip addr show br-guest 2>/dev/null | grep -q "inet $ip/"; do
+		i=$((i + 1)); [ $i -le 20 ] || { echo "STOP: the guest network did not start"; exit 1; }
+		sleep 1
+	done
+	uci batch <<-UCI
+		set firewall.freewifi=rule
+		set firewall.freewifi.name='Free-WiFi-page'
+		set firewall.freewifi.src='guest'
+		set firewall.freewifi.proto='tcp'
+		set firewall.freewifi.dest_port='$(sed -n 's/.*"port": *\([0-9]*\).*/\1/p' "$C/config.json")'
+		set firewall.freewifi.target='ACCEPT'
+		commit firewall
+	UCI
+	"$R/etc/init.d/firewall" reload
+	"$R/etc/init.d/freewifi" enable
+	"$R/etc/init.d/freewifi" restart
+	# never switch the open network on without the guard
+	nft list chain inet freewifi forward >/dev/null || { echo "STOP: the guard is not loaded"; exit 1; }
+	for w in $WIFI; do
+		uci set wireless.$w.ssid="$(sed -n 's/.*"ssid": *"\(.*\)".*/\1/p' "$C/config.json")"
+		uci set wireless.$w.encryption='none'
+		uci set wireless.$w.isolate='1'
+		uci set wireless.$w.disabled='0'
+	done
+	uci commit wireless
+	wifi_apply up
+	done=1
+	echo "ON"
+}
+turn_off() {
+	bad=0
+	rm -f $R/tmp/freewifi-wifi.log
+	if [ -e "$BEFORE" ]; then
+		# one line at a time: deleting an option that is not there is not an error
+		while IFS= read -r line; do echo "$line" | uci -q batch; done < "$BEFORE"
+		uci commit wireless && uci commit network && rm -f "$BEFORE" || { echo "ERROR: Wi-Fi settings were not restored"; return 1; }
+		wifi_apply down || bad=1
+		ubus call network reload || bad=1
+	fi
+	"$R/etc/init.d/freewifi" stop; "$R/etc/init.d/freewifi" disable
+	if uci -q get firewall.freewifi >/dev/null; then
+		uci delete firewall.freewifi; uci commit firewall; "$R/etc/init.d/firewall" reload || bad=1
+	fi
+	nft list table inet freewifi >/dev/null 2>&1 && { nft delete table inet freewifi || bad=1; }
+	[ $bad = 0 ] && echo "OFF" || { echo "ERROR while switching off"; return 1; }
+}
+case "$1" in
+on) turn_on "" ;;
+test)
+	echo "$2" | grep -qE '^[3567][0-9]{7}$' || { echo "usage: freewifi test 5xxxxxxx"; exit 1; }
+	turn_on "$2" ;;
+off) turn_off ;;
+status)
+	[ -e "$BEFORE" ] && echo "state: on" || echo "state: off"
+	python3 - "$C/state.json" <<'PY'
+import json, sys, time
+try: s = json.load(open(sys.argv[1]))
+except (OSError, ValueError): s = {"sms_total": 0, "devices": {}}
+if s.get("day") != time.strftime("%Y-%m-%d"): s["sms_total"] = 0
+print("sms today:", s["sms_total"]); print("online now:", sum(d.get("until", 0) > time.time() for d in s["devices"].values()))
+PY
+	;;
+*) echo "usage: freewifi on | test 5xxxxxxx | off | status"; exit 1 ;;
+esac
